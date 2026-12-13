@@ -7,7 +7,7 @@ RESULTS_CMD ?= $(PYTHON) report.py
 
 # the repo test commands
 test:
-	@$(PYTHON) -c "import pytest" 2>/dev/null || { echo "need: pip install pytest"; exit 1; }
+	@$(PYTHON) -c "import pytest" 2>/dev/null || { echo "need: python3 -m pip install --require-hashes -r requirements-dev.txt"; exit 1; }
 	$(PYTHON) evaluate.py
 	$(PYTHON) -m pytest -q -p no:cacheprovider
 
