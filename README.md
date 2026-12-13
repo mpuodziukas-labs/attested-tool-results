@@ -39,7 +39,7 @@ The fix is the same one a distributed system uses for a health probe. A probe re
 ## Run it (60s)
 
 ```text
-python3 -m pip install pytest
+python3 -m pip install --require-hashes -r requirements-dev.txt
 bash run.sh
 ```
 
@@ -139,7 +139,7 @@ mutants killed 32/32
 | `python3 -m attest verify` exits 2 | The transcript file is unreadable or `ATTEST_KEY` is not set | Set `ATTEST_KEY` in the environment and pass an existing transcript | `python3 -m attest verify tests/fixtures/replay.jsonl` |
 | `python3 -m attest verify` exits 1 | At least one result was rejected, and each line names the reason | Read the REJECT lines and the named reasons in "How a receipt works" | `python3 -m attest verify tests/fixtures/replay.jsonl` |
 | `mutants.py` prints a LIVE line | A removed defense that the tests do not detect, which is a gap in the tests | Add or tighten a test until that line prints RED | `python3 mutants.py` |
-| `mutants.py` prints `control FAIL` or `pattern matched` | The unmodified tests fail in the copy (for example pytest is missing), or the source line a mutant targets has moved | Run `python3 -m pip install pytest`, or update the pattern in `mutants.py` | `python3 mutants.py` |
+| `mutants.py` prints `control FAIL` or `pattern matched` | The unmodified tests fail in the copy (for example pytest is missing), or the source line a mutant targets has moved | Run `python3 -m pip install --require-hashes -r requirements-dev.txt`, or update the pattern in `mutants.py` | `python3 mutants.py` |
 | `run.sh` fails with the wrong interpreter | `PY` points at an interpreter that is not installed | Unset `PY` or set it to an installed interpreter | `bash run.sh` |
 
 ## Emergency procedure
