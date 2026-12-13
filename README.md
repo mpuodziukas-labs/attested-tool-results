@@ -2,6 +2,8 @@
 
 Proves: an agent-side verifier accepts a tool result only when its signed receipt is valid, fresh, unseen, and tied to a call the agent actually issued. Verify in 60s: `bash run.sh`
 
+Requirements: Python 3, pytest.
+
 Where this fits: NIST AI RMF function MANAGE. Sources in SOURCES.md.
 
 An agent acts on tool output it cannot verify; a replayed, stale or spoofed tool reply steers it into a wrong action.
@@ -56,6 +58,7 @@ REJECT line 3 call=c1 replay
 
 `bash run.sh` runs `python3 evaluate.py`, then `python3 -m pytest -q`, then `python3 mutants.py`. It exits 0 only if all three pass. `evaluate.py` printed:
 
+<!-- results:start -->
 ```text
 | case | outcome as labeled |
 |---|---|
@@ -74,6 +77,7 @@ REJECT line 3 call=c1 replay
 | verifier error fails closed | 1/1 |
 | garbage json | 1/1 |
 ```
+<!-- results:end -->
 
 `python3 mutants.py` printed:
 
