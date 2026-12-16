@@ -19,6 +19,7 @@ An agent acts on tool output it cannot verify; a replayed, stale or spoofed tool
 | Out of scope | Truth of a signed answer, a compromised runner that holds the key, session binding across transcripts and stopping an agent in flight (see Limitations). |
 | Owner | Michael Puodziukas, michael@puodziukas.dev |
 | Opened | 2026-10-04 |
+| Last verified | 2026-10-25, `\| garbage json \| 1/1 \|` |
 | Oracle | `python3 evaluate.py`, last line `\| garbage json \| 1/1 \|`; `python3 mutants.py`, last line `mutants killed 32/32` |
 | Dependencies | Runtime: Python 3 standard library only. Test: pytest. |
 | Supported platforms | macOS (both oracles measured here, rc=0); Linux through the ubuntu-latest runner in .github/workflows/ci.yml (not measured here). |
