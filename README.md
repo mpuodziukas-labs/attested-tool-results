@@ -1,6 +1,25 @@
 # attested-tool-results
 
-Shows: an agent-side verifier accepts a tool result only when its signed receipt is valid, fresh, unseen, and tied to a call the agent actually issued. Run it in 60s: `bash run.sh`
+Shows: an agent-side verifier accepts a tool result only when its signed receipt is valid, fresh and unseen. The receipt must also tie to a call the agent actually issued. Run it in 60s: `bash run.sh`
+
+<!-- if-then:begin sha=a7540b97 -->
+Rejects a tool result whose signed receipt is replayed, stale, forged or mismatched.
+
+| if | then | expect |
+|---|---|---|
+| you want to see the bundled planted replay transcript: first receipt accepted, same receipt sent again rejected | run `ATTEST_KEY=synthetic-demo-key-not-a-secret python3 -m attest verify tests/fixtures/replay.jsonl` | exit 1, last lines below |
+
+```text
+ACCEPT line 2 call=c1 accepted
+REJECT line 3 call=c1 replay
+```
+
+| caught | limit |
+|---|---|
+| line 3 call c1 rejected as replay; line 2 call c1 accepted | A signed lie is still accepted: this shows integrity and freshness, not truth, and one shared key means anyone who can verify can also sign. |
+
+Exit 1 here is the gate holding this repo's own planted cases. It does not grade any other result.
+<!-- if-then:end -->
 
 Requirements: Python 3, pytest.
 
@@ -37,9 +56,9 @@ python3 mutants.py
 
 ## The problem
 
-An agent reads tool output as fact. Output can reach its context from places the tool never spoke: a reply captured earlier and sent again, a reply that sat too long, text injected into the transcript that looks like a tool answer, or bytes changed between the tool and the agent. If the agent acts on any of these it takes a wrong action with full confidence.
+An agent reads tool output as fact. Output can reach its context from places the tool never spoke. A reply captured earlier can be sent again. A reply can sit too long. Text injected into the transcript can look like a tool answer. Bytes can change between the tool and the agent. If the agent acts on any of these it takes a wrong action with full confidence.
 
-The fix is the same one a distributed system uses for a health probe. A probe reply counts only when it is fresh, says ok, and matches the identity of the node that was asked. A reply that fails any of the three is ignored, no matter how plausible it reads. Here a tool reply is the probe reply. It counts only when the signature says the runner produced it (identity), the timestamp is inside the time limit (fresh), the nonce was not used before and the result bytes match the signed hash (it is the same answer that was signed, once). Anything else is REJECTED with a named reason and never enters the agent's context.
+The fix is the same one a distributed system uses for a health probe. A probe reply counts only when it is fresh, says ok, and matches the identity of the node that was asked. A reply that fails any of the three is ignored, no matter how plausible it reads. Here a tool reply is the probe reply. It counts only when four things hold. The signature says the runner produced it (identity). The timestamp is inside the time limit (fresh). The nonce was not used before. The result bytes match the signed hash (it is the same answer that was signed, once). Anything else is REJECTED with a named reason and never enters the agent's context.
 
 ## Run it (60s)
 
@@ -151,8 +170,8 @@ mutants killed 32/32
 
 The verifier accepted a result in production that should have been rejected: an agent acted on a replayed, stale or spoofed reply.
 
-1. Freeze: stop accepting results on the strength of this verifier, treat the shared key as exposed and record the repo commit and the transcript that misled the agent.
-2. Replay: run `python3 -m attest verify` over that transcript with the real key. If it exits 0, add the transcript as a new planted case in `fixtures_gen.py` with its labeled outcome, fix the check in `attest.py`, and add a mutant to `mutants.py`. Then run `python3 evaluate.py` and `python3 mutants.py` and expect every count N/N.
+1. Freeze: stop accepting results on the strength of this verifier. Treat the shared key as exposed. Record the repo commit and the transcript that misled the agent.
+2. Replay: run `python3 -m attest verify` over that transcript with the real key. If it exits 0, add the transcript as a new planted case in `fixtures_gen.py` with its labeled outcome. Fix the check in `attest.py`. Add a mutant to `mutants.py`. Then run `python3 evaluate.py` and `python3 mutants.py` and expect every count N/N.
 3. Tell: the owner (michael@puodziukas.dev) and every team whose agents use this verifier. Name the missing check and the Limitations item that covers it.
 
 ## How a receipt works
@@ -162,7 +181,7 @@ The tool runner signs each reply with HMAC-SHA256 over the canonical JSON of six
 Two canonical forms are fixed, and a runner in another language must produce the same bytes. Test vectors with the expected hashes are in `tests/vectors/canonical.json`, and `tests/test_hostile.py` recomputes them with `hashlib` alone.
 
 - Receipt MAC input: the exact output of Python `json.dumps(fields, sort_keys=True, separators=(",", ":"), allow_nan=False)`, so ASCII only with `\uXXXX` escapes. `issued_at` is a finite number, and an integer is the safe choice.
-- `args_sha256`: SHA-256 of the UTF-8 bytes of the call args in RFC 8785 (JCS) form, restricted to the subset `null`, `true`, `false`, strings, integers with absolute value at most 2^53-1, arrays and objects. No spaces, object keys sorted by UTF-16 code units, strings kept as UTF-8 with only `"`, `\`, and control characters escaped (`\b \t \n \f \r`, others as lowercase `\u00xx`). Floats are rejected as `malformed` because JCS number formatting is the part runners disagree on. Args nested deeper than 32 are `malformed`. Any line with brackets nested deeper than 64 (string contents skipped) is `malformed` before it is parsed, so the result does not depend on the Python version's recursion limit.
+- `args_sha256`: SHA-256 of the UTF-8 bytes of the call args in RFC 8785 (JCS) form. The form is restricted to the subset `null`, `true`, `false`, strings, integers with absolute value at most 2^53-1, arrays and objects. It has no spaces. Object keys are sorted by UTF-16 code units. Strings are kept as UTF-8 with only `"`, `\`, and control characters escaped (`\b \t \n \f \r`, others as lowercase `\u00xx`). Floats are rejected as `malformed` because JCS number formatting is the part runners disagree on. Args nested deeper than 32 are `malformed`. Any line with brackets nested deeper than 64 (string contents skipped) is `malformed` before it is parsed. The result then does not depend on the Python version's recursion limit.
 
 The transcript is one JSON object per line. `{"type": "call", "call_id", "tool", "args", "ts"}` is written by the agent harness when it issues a call. `{"type": "result", "ts", "result", "receipt"}` is the delivered reply, with `ts` the delivery time. The verifier checks, in this order:
 
@@ -175,7 +194,7 @@ The transcript is one JSON object per line. `{"type": "call", "call_id", "tool",
 7. The nonce has not been accepted before in this transcript. A rejected receipt does not use up its nonce.
 8. The call has not been answered already (`already_answered`). One accepted result per `call_id`.
 
-Any exception inside a check is a rejection (`verifier_error`). A line that is not valid JSON, has a NaN or Infinity constant, nests too deep or exceeds 4 MiB is a rejection (`malformed`), never skipped and never a traceback. A repeated key in one object is `duplicate_key`. A second call line with a known `call_id` is `duplicate_call`. Lines split on `\n` only. The CLI prints a call id verbatim only when it is 1 to 64 characters of `A-Za-z0-9_.:-`, else JSON-escaped. A transcript with no results to verify is a rejection (`empty_transcript`).
+Any exception inside a check is a rejection (`verifier_error`). A line is a rejection (`malformed`) if it is not valid JSON, has a NaN or Infinity constant, nests too deep or exceeds 4 MiB. It is never skipped and never a traceback. A repeated key in one object is `duplicate_key`. A second call line with a known `call_id` is `duplicate_call`. Lines split on `\n` only. The CLI prints a call id verbatim only when it is 1 to 64 characters of `A-Za-z0-9_.:-`, else JSON-escaped. A transcript with no results to verify is a rejection (`empty_transcript`).
 
 ## What each planted case shows
 
